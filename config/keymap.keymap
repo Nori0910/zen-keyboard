@@ -5,79 +5,73 @@
 #include <dt-bindings/zmk/pointing.h>
 
 / {
-    combos {
-        compatible = "zmk,combos";
-
-        bt_clear {
-            bindings = <&bt BT_CLR>;
-            key-positions = <28 29>;
-            layers = <2>;
+    macros {
+        muhenkan_q: muhenkan_q {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            wait-ms = <30>;
+            tap-ms = <30>;
+            bindings = <&macro_press &kp INT5>,
+                       <&macro_tap &kp Q>,
+                       <&macro_release &kp INT5>;
         };
     };
-
     keymap {
         compatible = "zmk,keymap";
-
         layer_0 {
             bindings = <
-&kp TAB    &kp Q       &kp W             &kp E     &kp R             &kp T  &kp Y              &kp U      &kp I  &kp O           &kp P           &kp BSPC
-&mo 5      &kp A       &kp S             &kp D     &kp F             &kp G  &kp H              &kp J      &kp K  &kp L           &kp MINUS       &kp ENTER
-&kp LSHFT  &kp Z       &kp X             &kp C     &kp V             &kp B  &kp DOUBLE_QUOTES  &kp AT     &kp N  &kp M           &kp COMMA       &kp DOT          &kp UP_ARROW  &mt RSHFT QUESTION
-&mo 2      &kp ESCAPE  &kp LEFT_CONTROL  &kp LALT  &kp LEFT_COMMAND  &mo 2  &kp SPACE          &kp SPACE  &mo 3  &kp LEFT_ARROW  &kp DOWN_ARROW  &kp RIGHT_ARROW
+                &kp TAB  &kp Q  &kp W  &kp E  &kp R  &kp Z  &kp Y  &kp U  &kp I  &kp O  &kp MINUS  &kp SCLN
+                &kp BKSP  &kp A  &kp S  &kp D  &kp T  &kp G  &kp H  &kp N  &kp K  &kp P  &kp FSLH  &kp SQT
+                &kp LSFT  &kp X  &kp C  &kp V  &kp B  &kp F  &bt BT_SEL 1  &bt BT_SEL 0  &kp J  &kp M  &kp L  &kp CMMA  &kp DOT  &kp RET
+                &kp LCTL  &kp LCMD  &kp LA(LS(LC(C)))  &kp LALT  &lt 5 LCTL  &lt 3 INT5  &lt 2 SPC  &kp INT4  &kp LS(INT1)  &kp RCTL  &kp HOME  &kp END
             >;
         };
-
         layer_1 {
             bindings = <
-&trans  &trans  &trans  &trans  &trans  &trans  &trans                &mkp LCLK  &mo 4             &mkp RCLK  &trans                 &trans
-&trans  &trans  &trans  &trans  &trans  &trans  &kp RG(LEFT_BRACKET)  &mkp MB1   &mkp MB3          &mkp MB2   &kp RG(RIGHT_BRACKET)  &trans
-&trans  &trans  &trans  &trans  &trans  &trans  &trans                &trans     &kp LC(UP_ARROW)  &trans     &trans                 &trans  &trans  &trans
-&trans  &trans  &trans  &trans  &trans  &trans  &trans                &trans     &trans            &trans     &trans                 &trans
+                &none  &none  &none  &none  &none  &none  &none  &none  &none  &mkp MB3  &none  &kp RET
+                &none  &none  &none  &none  &none  &none  &none  &kp LA(LS(S))  &mkp MB1  &mo 4  &mkp MB2  &mkp MB4
+                &kp LSFT  &none  &none  &none  &none  &none  &none  &none  &none  &none  &mo 6  &kp LG(LS(LARW))  &kp LG(LS(RARW))  &kp LG(TAB)
+                &kp LCTL  &none  &none  &none  &lt 5 LCTL  &lt 3 INT5  &none  &kp INT4  &none  &none  &none  &none
             >;
         };
-
         layer_2 {
             bindings = <
-&kp ESCAPE  &kp N1    &kp N2  &kp N3    &kp N4      &kp N5     &kp N6     &kp N7         &kp N8     &kp N9                &kp N0                 &kp DELETE
-&trans      &kp EXCL  &kp AT  &kp HASH  &kp DOLLAR  &kp PRCNT  &kp CARET  &kp AMPERSAND  &kp ASTRK  &kp LEFT_PARENTHESIS  &kp RIGHT_PARENTHESIS  &trans
-&trans      &trans    &trans  &trans    &trans      &trans     &trans     &trans         &kp TILDE  &kp LEFT_BRACE        &kp RIGHT_BRACE        &kp LEFT_BRACKET  &kp RIGHT_BRACKET  &kp SLASH
-&trans      &trans    &trans  &trans    &trans      &trans     &trans     &trans         &trans     &trans                &trans                 &trans
+                &kp FSLH  &kp N7  &kp N8  &kp N9  &kp CMMA  &kp LS(N8)  &kp RBKT  &kp LS(N1)  &kp LS(N2)  &kp LS(N3)  &none  &none
+                &none  &kp N4  &kp N5  &kp N6  &kp MINUS  &kp LS(N9)  &kp BSLH  &kp SQT  &kp LS(N4)  &kp LS(N5)  &none  &none
+                &kp N0  &kp N1  &kp N2  &kp N3  &kp DOT  &none  &none  &none  &none  &kp LS(INT1)  &kp LS(N6)  &kp LBKT  &none  &none
+                &none  &none  &none  &none  &none  &none  &none  &none  &none  &none  &none  &none
             >;
         };
-
         layer_3 {
             bindings = <
-&trans        &kp F1        &kp F2        &kp F3        &kp F4        &kp F5      &trans          &kp FSLH  &kp ASTRK  &kp KP_NUMBER_7  &kp KP_NUMBER_8  &kp KP_NUMBER_9
-&trans        &kp F6        &kp F7        &kp F8        &kp F9        &kp F10     &kp HOME        &trans    &kp MINUS  &kp KP_NUMBER_4  &kp KP_NUMBER_5  &kp KP_NUMBER_6
-&trans        &kp F11       &kp F12       &out OUT_USB  &out OUT_BLE  &bt BT_NXT  &bt BT_CLR_ALL  &trans    &kp END    &trans           &kp GRAVE        &kp KP_NUMBER_1  &kp KP_NUMBER_2  &kp KP_NUMBER_3
-&bt BT_SEL 0  &bt BT_SEL 1  &bt BT_SEL 2  &bt BT_SEL 3  &bt BT_SEL 4  &trans      &trans          &trans    &trans     &kp KP_NUMBER_0  &kp DOT          &kp EQUAL
+                &kp HOME  &muhenkan_q  &kp UP  &none  &kp END  &none  &none  &none  &none  &none  &none  &none
+                &kp DEL  &kp LARW  &kp DARW  &kp RARW  &none  &kp INT4  &none  &none  &none  &none  &none  &none
+                &kp LSFT  &none  &none  &none  &none  &none  &none  &none  &none  &none  &none  &none  &none  &none
+                &kp Y  &kp N  &none  &none  &none  &none  &none  &none  &none  &none  &none  &none
             >;
         };
-
         layer_4 {
             bindings = <
-&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
-&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
-&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
-&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+                &none  &none  &none  &none  &none  &none  &none  &none  &none  &mkp MB3  &none  &kp RET
+                &none  &none  &none  &none  &none  &none  &none  &kp LA(LS(S))  &mkp MB1  &none  &mkp MB2  &mkp MB4
+                &kp LSFT  &none  &none  &none  &none  &none  &none  &none  &none  &none  &none  &kp LG(LS(LARW))  &kp LG(LS(RARW))  &kp LG(TAB)
+                &kp LCTL  &none  &none  &none  &lt 5 LCTL  &lt 3 INT5  &none  &kp INT4  &none  &none  &none  &none
             >;
         };
-
         layer_5 {
             bindings = <
-&kp ESC  &kp F1  &kp F2  &kp F3  &kp F4  &kp F5  &kp F6  &kp F7  &kp F8  &kp F9  &kp F10  &kp F12
-&trans   &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans   &trans
-&trans   &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans   &trans   &trans  &trans
-&trans   &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans   &trans
+                &kp LC(TAB)  &kp F1  &kp F2  &none  &kp F8  &none  &none  &none  &none  &none  &none  &none
+                &kp LC(W)  &kp LC(A)  &kp LC(S)  &none  &kp F9  &none  &none  &none  &none  &none  &none  &none
+                &kp LS(LC(TAB))  &kp LC(X)  &kp LC(C)  &kp LC(V)  &none  &kp LC(F)  &none  &none  &none  &none  &none  &none  &none  &none
+                &kp LC(Z)  &none  &none  &none  &none  &none  &none  &none  &none  &none  &none  &none
             >;
         };
-
         layer_6 {
             bindings = <
-&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
-&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
-&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
-&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+                &none  &none  &none  &none  &none  &none  &none  &none  &none  &mkp MB3  &none  &kp RET
+                &none  &none  &none  &none  &none  &none  &none  &kp LA(LS(S))  &mkp MB1  &none  &mkp MB2  &mkp MB4
+                &kp LSFT  &none  &none  &none  &none  &none  &none  &none  &none  &none  &none  &kp LG(LS(LARW))  &kp LG(LS(RARW))  &kp LG(TAB)
+                &kp LCTL  &none  &none  &none  &lt 5 LCTL  &lt 3 INT5  &none  &kp INT4  &none  &none  &none  &none
             >;
         };
     };
