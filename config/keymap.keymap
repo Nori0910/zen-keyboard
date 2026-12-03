@@ -5,6 +5,11 @@
 #include <dt-bindings/zmk/pointing.h>
 
 / {
+    // Keep the runtime combo engine enabled, even with no static combos.
+    combos {
+        compatible = "zmk,combos";
+    };
+
     macros {
         muhenkan_q: muhenkan_q {
             compatible = "zmk,behavior-macro";
