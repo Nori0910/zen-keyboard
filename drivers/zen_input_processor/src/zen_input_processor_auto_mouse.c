@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Based on E24-GH/zen-keyboard main's zen_input_processor_auto_mouse.c.
-// Custom change: INT4/INT5 key-down releases the AML-owned layer.
+// V8: physical position key-down releases AML except for mouse-layer keys.
+// Keep the V7 INT4/INT5 keycode fallback and Configurator idle guard.
 #define DT_DRV_COMPAT zen_input_processor_auto_mouse
 #include <zephyr/kernel.h>
 #include <zephyr/device.h>
@@ -11,6 +12,7 @@
 #include <zmk/keymap.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/keycode_state_changed.h>
+#include <zmk/events/position_state_changed.h>
 #include <zmk/events/layer_state_changed.h>
 #include "zen_pointer_settings.h"
 
@@ -127,6 +129,43 @@ static const struct zmk_input_processor_driver_api zen_auto_mouse_driver_api = {
                           CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, &zen_auto_mouse_driver_api);
 DT_INST_FOREACH_STATUS_OKAY(ZEN_AUTO_MOUSE_INST)
 
+// Positions are ZEN's 0-based 50-key matrix-transform indices, not torabo's.
+// The 2026-12-04 Configurator backup has 13 assigned mouse-layer positions.
+// Preserve I (task view), O (middle), ; (Enter), N (shortcut), K (left),
+// P (scroll), / (right), quote (MB4), Shift, comma/dot (desktop), and both Ctrl keys.
+static bool is_aml_excluded_position(uint32_t position) {
+    switch (position) {
+    case 8: case 9: case 11: case 19: case 20: case 21: case 22:
+    case 23: case 24: case 35: case 36: case 38: case 42:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static void note_position(struct zen_auto_mouse_data *data,
+                          const struct zmk_position_state_changed *pos) {
+    // Do not act on releases. This runs before ZMK resolves the pressed key.
+    // Waiting for the mutex here (rather than deferring to the work queue)
+    // is required to avoid losing the first key to a mouse-layer &none.
+    if (!pos->state || k_mutex_lock(&data->lock, K_FOREVER) < 0) { return; }
+    const bool excluded = is_aml_excluded_position(pos->position);
+    if (!data->active || !excluded) {
+        // Also cover a physical hold-tap or &none which may not emit a HID
+        // key-down immediately. Preserve the runtime-configured idle period.
+        if (pos->timestamp > data->last_key_time) {
+            data->last_key_time = pos->timestamp;
+        }
+    }
+    if (!excluded || !data->active) {
+        // Cancel even a pending activation if movement scheduled the worker
+        // just before this keystroke. Do not deactivate a manually-owned layer.
+        clear_aml_locked(data);
+    }
+    k_mutex_unlock(&data->lock);
+}
+#define NOTE_POSITION(n) note_position(&zen_auto_mouse_data_##n, pos);
+
 // HID keyboard page 0x07, International4/5 usage IDs 0x8a/0x8b.
 static bool is_ime_key(const struct zmk_keycode_state_changed *key) {
     return key->usage_page == 0x07 && (key->keycode == 0x8a || key->keycode == 0x8b);
@@ -136,7 +175,9 @@ static void note_keystroke(struct zen_auto_mouse_data *data,
     const bool ime = is_ime_key(key);
     if (ime) { atomic_set(&data->ime_exit_pending, 1); }
     if (k_mutex_lock(&data->lock, K_MSEC(10)) == 0) {
-        data->last_key_time = key->timestamp;
+        if (key->timestamp > data->last_key_time) {
+            data->last_key_time = key->timestamp;
+        }
         if (ime && atomic_cas(&data->ime_exit_pending, 1, 0)) {
             clear_aml_locked(data);
         }
@@ -160,6 +201,11 @@ static void note_keystroke(struct zen_auto_mouse_data *data,
         } \
     }
 static int zen_auto_mouse_event_listener(const zmk_event_t *eh) {
+    const struct zmk_position_state_changed *pos = as_zmk_position_state_changed(eh);
+    if (pos != NULL) {
+        if (pos->state) { DT_INST_FOREACH_STATUS_OKAY(NOTE_POSITION) }
+        return ZMK_EV_EVENT_BUBBLE;
+    }
     const struct zmk_keycode_state_changed *key = as_zmk_keycode_state_changed(eh);
     if (key != NULL) {
         if (key->state) { DT_INST_FOREACH_STATUS_OKAY(NOTE_KEYSTROKE) }
@@ -171,6 +217,7 @@ static int zen_auto_mouse_event_listener(const zmk_event_t *eh) {
     return ZMK_EV_EVENT_BUBBLE;
 }
 ZMK_LISTENER(zen_auto_mouse, zen_auto_mouse_event_listener);
+ZMK_SUBSCRIPTION(zen_auto_mouse, zmk_position_state_changed);
 ZMK_SUBSCRIPTION(zen_auto_mouse, zmk_keycode_state_changed);
 ZMK_SUBSCRIPTION(zen_auto_mouse, zmk_layer_state_changed);
 #else
