@@ -23,18 +23,15 @@ extern "C" {
 #define ZEN_POINTER_SETTINGS_ROTATION_MAX 45
 #define ZEN_POINTER_SETTINGS_ROTATION_DEFAULT 0
 
-/* Auto-mouse: hold the pointing layer while the ball is moving.
- *
- * The defaults reproduce what the devicetree used to hardcode
- * (zip_temp_layer 1 500, with no require-prior-idle-ms), so updating the
- * firmware does not change how anyone's keyboard already behaves. */
+/* V8: match torabo-tsuki LP's 10 s release timeout. Keep the
+ * Configurator idle guard adjustable; default to the user's 300 ms. */
 #define ZEN_POINTER_SETTINGS_AUTO_MOUSE_ENABLED_DEFAULT true
 #define ZEN_POINTER_SETTINGS_AUTO_MOUSE_TIMEOUT_MIN 100
-#define ZEN_POINTER_SETTINGS_AUTO_MOUSE_TIMEOUT_MAX 2000
-#define ZEN_POINTER_SETTINGS_AUTO_MOUSE_TIMEOUT_DEFAULT 500
+#define ZEN_POINTER_SETTINGS_AUTO_MOUSE_TIMEOUT_MAX 10000
+#define ZEN_POINTER_SETTINGS_AUTO_MOUSE_TIMEOUT_DEFAULT 10000
 #define ZEN_POINTER_SETTINGS_AUTO_MOUSE_IDLE_MIN 0
 #define ZEN_POINTER_SETTINGS_AUTO_MOUSE_IDLE_MAX 500
-#define ZEN_POINTER_SETTINGS_AUTO_MOUSE_IDLE_DEFAULT 0
+#define ZEN_POINTER_SETTINGS_AUTO_MOUSE_IDLE_DEFAULT 300
 
 struct zen_pointer_settings_payload {
     uint8_t version;
