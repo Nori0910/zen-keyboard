@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Based on E24-GH/zen-keyboard main's zen_input_processor_auto_mouse.c.
-// V9: run AML exit before the keymap saves its layer-state snapshot.
+// V11: exit before event dispatch and explicitly filter the press snapshot.
 // V10: preserve AML at the L position for horizontal scrolling.
 // Retain the V8 position listener and the V7 IME/idle fallback.
 #define DT_DRV_COMPAT zen_input_processor_auto_mouse
@@ -21,6 +21,9 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
 #define ZEN_HAS_KEYMAP (!IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL))
 #if ZEN_HAS_KEYMAP
+// Required link-time markers from the actual compiled ZMK dependency.
+extern void zen_aml_v11_keymap_patch_present(void);
+extern void zen_aml_v11_event_patch_present(void);
 struct zen_auto_mouse_config { uint8_t layer; };
 struct zen_auto_mouse_data {
     const struct device *dev;
@@ -119,6 +122,8 @@ static const struct zmk_input_processor_driver_api zen_auto_mouse_driver_api = {
     }; \
     static int zen_auto_mouse_init_##n(const struct device *dev) { \
         struct zen_auto_mouse_data *data = dev->data; \
+        zen_aml_v11_keymap_patch_present(); \
+        zen_aml_v11_event_patch_present(); \
         data->dev = dev; \
         k_mutex_init(&data->lock); \
         atomic_clear(&data->ime_exit_pending); \
@@ -148,10 +153,9 @@ static bool is_aml_excluded_position(uint32_t position) {
 
 static void note_position(struct zen_auto_mouse_data *data,
                           const struct zmk_position_state_changed *pos) {
-    // Do not act on releases. The V9 pre-keymap hook guarantees that this
-    // synchronous exit runs before ZMK snapshots the layer for this press,
-    // even if the ordinary position listener runs later in the event chain.
-    if (!pos->state || k_mutex_lock(&data->lock, K_FOREVER) < 0) { return; }
+    // Do not act on releases. Fresh presses are handled before event dispatch,
+    // and the keymap calls the same idempotent path again before its snapshot.
+    if (!pos->state || data->dev == NULL || k_mutex_lock(&data->lock, K_FOREVER) < 0) { return; }
     const bool excluded = is_aml_excluded_position(pos->position);
     if (!data->active || !excluded) {
         // Also cover a physical hold-tap or &none which may not emit a HID
@@ -162,23 +166,47 @@ static void note_position(struct zen_auto_mouse_data *data,
     }
     if (!excluded || !data->active) {
         // Cancel even a pending activation if movement scheduled the worker
-        // just before this keystroke. Do not deactivate a manually-owned layer.
+        // just before this keystroke.
         clear_aml_locked(data);
+        // Layer 1 is dedicated to AML in this ZEN configuration. Reconcile
+        // a stale bookkeeping flag with the actual active layer on a cancel
+        // key, but only while the auto-mouse feature is enabled.
+        const struct zen_auto_mouse_config *cfg = data->dev->config;
+        if (!excluded && zen_pointer_settings_payload()->auto_mouse_enabled &&
+            zmk_keymap_layer_active(cfg->layer)) {
+            zmk_keymap_layer_deactivate(cfg->layer);
+        }
     }
     k_mutex_unlock(&data->lock);
 }
 #define NOTE_POSITION(n) note_position(&zen_auto_mouse_data_##n, pos);
 
-// Called directly from ZMK keymap.c, before its press-time layer snapshot.
-// Reusing note_position preserves the AML exceptions, cancellation of a
-// pending activation, and the runtime idle guard. Repeated notification
-// from the ordinary event listener is harmless (exit is idempotent).
-void zen_aml_before_keymap_press(uint32_t position, int64_t timestamp) {
+// V11: fresh physical press, before combo/hold-tap/keymap listeners.
+void zen_aml_v11_before_event(const zmk_event_t *eh) {
+    const struct zmk_position_state_changed *pos = as_zmk_position_state_changed(eh);
+    if (pos != NULL && pos->state) {
+        DT_INST_FOREACH_STATUS_OKAY(NOTE_POSITION)
+    }
+}
+
+// The keymap stores this result for both press and release. Explicitly remove
+// the AML bit for a cancel key, even if another input thread changes the live
+// layer immediately after exit. Preserve other active layers and the normal
+// behavior dispatch, including hold-taps and matching releases.
+#define FILTER_AML_BIT(n) \
+    if (zen_pointer_settings_payload()->auto_mouse_enabled && \
+        !is_aml_excluded_position(position)) { \
+        layer_state &= ~((zmk_keymap_layers_state_t)BIT(zen_auto_mouse_config_##n.layer)); \
+    }
+zmk_keymap_layers_state_t zen_aml_v11_press_layer_state(uint32_t position, int64_t timestamp) {
     const struct zmk_position_state_changed event = {
         .position = position, .state = true, .timestamp = timestamp,
     };
     const struct zmk_position_state_changed *pos = &event;
     DT_INST_FOREACH_STATUS_OKAY(NOTE_POSITION)
+    zmk_keymap_layers_state_t layer_state = zmk_keymap_layer_state();
+    DT_INST_FOREACH_STATUS_OKAY(FILTER_AML_BIT)
+    return layer_state;
 }
 
 // HID keyboard page 0x07, International4/5 usage IDs 0x8a/0x8b.
@@ -253,12 +281,15 @@ DT_INST_FOREACH_STATUS_OKAY(ZEN_AUTO_MOUSE_STUB)
 #endif
 #endif
 
-// The keymap hook is installed for every ZEN central build, even if a
-// configuration has no enabled auto-mouse processor (e.g. no pointing device).
+// Central builds without a pointing-device instance still link both hooks.
 #if !DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT) && \
     (!IS_ENABLED(CONFIG_ZMK_SPLIT) || IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL))
-void zen_aml_before_keymap_press(uint32_t position, int64_t timestamp) {
+void zen_aml_v11_before_event(const zmk_event_t *eh) {
+    ARG_UNUSED(eh);
+}
+zmk_keymap_layers_state_t zen_aml_v11_press_layer_state(uint32_t position, int64_t timestamp) {
     ARG_UNUSED(position);
     ARG_UNUSED(timestamp);
+    return zmk_keymap_layer_state();
 }
 #endif
