@@ -75,6 +75,10 @@ static int zen_pointer_settings_set(const char *name, size_t len, settings_read_
             payload.auto_mouse_idle_ms = ZEN_POINTER_SETTINGS_AUTO_MOUSE_IDLE_DEFAULT;
         }
         payload.version = ZEN_POINTER_SETTINGS_VERSION;
+        /* V8: migrate the stored timeout without resetting any other setting.
+         * Use a fixed 10 s timeout so an older Configurator's 2 s limit cannot
+         * silently undo the requested behavior during a later save. */
+        payload.auto_mouse_timeout_ms = ZEN_POINTER_SETTINGS_AUTO_MOUSE_TIMEOUT_DEFAULT;
 
         active_payload = payload;
         return 0;
@@ -124,6 +128,8 @@ int zen_pointer_settings_apply_payload(const struct zen_pointer_settings_payload
     }
 
     active_payload = *payload;
+    /* Keep 10 s even when an older Configurator sends a shorter value. */
+    active_payload.auto_mouse_timeout_ms = ZEN_POINTER_SETTINGS_AUTO_MOUSE_TIMEOUT_DEFAULT;
     payload_loaded = true;
 
     if (!persist) {
